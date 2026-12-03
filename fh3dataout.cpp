@@ -68,6 +68,10 @@ const int kSlipRatio = 0x1984, kSlipAngle = 0x199C, kSlipComb = 0x19F4, kRot = 0
 const int kPuddle = 0x1B54;
 const int kTempCore = 0x17D0, kTempA = 0x17C4, kTempB = 0x17C8, kTempC = 0x17CC;
 const int kWheelOrder[4] = {0, 1, 3, 2};  // packet FL, FR, RL, RR -> game wheel index
+// Game-driving flags: bytes the game sets to 1 when it takes over the player's controls (after the
+// finish line until control comes back, cut-ins). All 0 while the player drives, idles, waits on
+// the grid or pauses. Found live 2026-12-02 (finish at 449.1 s -> back in control 506.8 s).
+const int kAutoLo = 0x1264, kAutoHi = 0x1275;
 
 // Rumble. Materials manager: surface-type names (std::string x 0x20) at +0x70..+0x78,
 // material table at [+8], 0x3C0 per material, rumble float at +0x284.
@@ -213,6 +217,12 @@ static bool Plausible(const Block& b) {
     return mx > 1000.f && mx < 30000.f;
 }
 
+static bool GameDriving(const Block& b) {
+    for (int o = m::kAutoLo; o < m::kAutoHi; ++o)
+        if (b.at<uint8_t>(o)) return true;
+    return false;
+}
+
 static void Fill(const Block& b, Packet& p) {
     const float kRpm = 9.5493f, kAtm = 14.7f;
     float rows[3][3];
@@ -356,7 +366,7 @@ static bool ParseDest(const std::string& s, Dest& d) {
 // screen=0: no live readout (the console is not redrawn at all) - FH3 in VR dipped to 36/24 Hz with the tool running and
 // the GPU busier, even without the OXRMC bridge (2026-11-14); a test of whether the redraw does it.
 // precise=0: no 1 ms system timer and no spin-wait for the packet timing (plain Sleep; packets a little less even).
-static const char kVersion[] = "1.0.0";   // (also fh3dataout.rc)
+static const char kVersion[] = "1.0.1";   // (also fh3dataout.rc)
 static bool g_screen = true, g_precise = true;
 static void ReadIni(std::vector<std::string>& dests, double& rate, bool& oxrmc) {
     wchar_t path[MAX_PATH];
@@ -779,6 +789,8 @@ struct Settle {
         else if (t - calmSince >= kCalm) { calmSince = -1.0; return false; }
         return true;
     }
+    // The game is driving the car (after a finish, cut-ins): hold IsRaceOn 0 now and for kCalm after.
+    void Hold(double t, const char* reason) { calmSince = t; why = reason; }
     void Reset() { car = 0; havePos = false; }
 };
 
@@ -942,7 +954,7 @@ int main(int argc, char** argv) {
         printf("Screen updates are off (screen=0 in FH3DataOut.ini). Ctrl+C to stop.\n");
     } else if (GetConsoleMode(out, &mode) && SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING)) {
         ui::vt = true;
-        SetConsoleTitleW(L"FH3 Data Out 1.0.0");
+        SetConsoleTitleW(L"FH3 Data Out 1.0.1");
         SetConsoleCtrlHandler(OnCtrl, TRUE);
         printf("\x1b[?25l\x1b[2J");  // hide cursor, clear
     } else {
@@ -1028,8 +1040,10 @@ int main(int argc, char** argv) {
             if (car) FillIdentityRace(g, car, p);
         }
         bool settling = false;
+        bool gameDriving = ok && GameDriving(blk);
         if (ok) settling = settle.Update(t, car, p);
         else settle.Reset();
+        if (gameDriving) { settle.Hold(t, "game is driving"); settling = true; }
         p.IsRaceOn = ok && paused == 0 && !settling;
         p.TimestampMS = (uint32_t)(uint64_t)(t * 1000.0);
         for (auto& d : dests)
@@ -1040,6 +1054,7 @@ int main(int argc, char** argv) {
         if (!ok) Status("no car (menus or loading), sending IsRaceOn 0");
         else if (p.IsRaceOn) Status("driving, sending");
         else if (paused != 0) Status("paused, sending IsRaceOn 0");
+        else if (gameDriving) Status("game is driving the car, sending IsRaceOn 0");
         else Status("settling (%s), sending IsRaceOn 0", settle.why);
         if (next == 0.0) next = t;
         next += period;

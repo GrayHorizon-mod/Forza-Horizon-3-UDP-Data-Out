@@ -1,6 +1,6 @@
 # FH3 Data Out: telemetry for Forza Horizon 3
 
-Version 1.0.0
+Version 1.0.1
 
 Not affiliated with Playground / Turn 10 / Xbox / Microsoft.  Use at your own risk.
 
@@ -64,6 +64,10 @@ puddles, surface rumble, tire temperatures, position, speed, power, torque, boos
 clutch, handbrake, steering, gear, drivetrain and cylinder count.
 
 **Races:** lap number, race position, best / last / current lap and race time.  These are 0 in free roam.
+
+**When motion stops:** `IsRaceOn` is 0 (motion software parks the rig) while the game is paused, in
+menus and loading, while the game drives your car for you (after the finish line until you have control
+again), and for a second after the game moves or drops the car (world switches, resets).
 
 **Car id:** `CarOrdinal` is FH3's own car number.  It does not match FH4's numbers for the same car, so
 apps that look cars up by id won't know FH3's cars.
@@ -141,4 +145,6 @@ Close them, or lower their frame rate, while you drive in VR.
 
 ## Version history
 
+- **1.0.1** - motion stops while the game drives your car (after a race finish, until you have
+  control again) instead of the rig following the game's driving.
 - **1.0.0** - first release.
