@@ -134,7 +134,7 @@ FH3 Data Out by GrayHorizon.
 OpenXR-MotionCompensation is by BuzzteeBear; FH3 Data Out only talks to it through its own published
 interfaces.
 
-License: PolyForm Noncommercial 1.0.0
+Copyright (C) 2026 GrayHorizon. License: [GNU GPL v3](https://github.com/GrayHorizon-mod/Forza-Horizon-3-UDP-Data-Out/blob/main/LICENSE). Source: https://github.com/GrayHorizon-mod/Forza-Horizon-3-UDP-Data-Out
 
 ## VR frame rate tip
 
